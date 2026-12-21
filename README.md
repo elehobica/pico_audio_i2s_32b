@@ -87,6 +87,22 @@ $ make -j4
 ```
 * Download "*.uf2" on RPI-RP2 or RP2350 drive
 
+## DMA Channels
+I2S uses two DMA channels, set by `dma_channel0` and `dma_channel1` of `audio_i2s_config_t`.
+* A fixed channel number (e.g. `0` and `1`): claimed with `dma_channel_claim()`. It panics if the channel is already claimed by other code.
+* `AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED`: an unused channel is claimed with `dma_claim_unused_channel()`. Use this when other libraries (e.g. SDIO of an SD card library) also claim DMA channels.
+
+Both channels are claimed in `audio_i2s_setup()` and released in `audio_i2s_end()`. They stay claimed while `audio_i2s_set_enabled()` toggles the output. Call `audio_i2s_set_enabled(false)` before `audio_i2s_end()`: only `audio_i2s_set_enabled(false)` stops the DMA transfers, and `audio_i2s_end()` releases the channels without stopping them.
+```
+static audio_i2s_config_t i2s_config = {
+    .data_pin = PICO_AUDIO_I2S_DATA_PIN,
+    .clock_pin_base = PICO_AUDIO_I2S_CLOCK_PIN_BASE,
+    .dma_channel0 = AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED,
+    .dma_channel1 = AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED,
+    .pio_sm = 0
+};
+```
+
 ## Macro Definitions in audio_i2s.c
 ### CORE1_PROCESS_I2S_CALLBACK
  If defined, i2s_callback_func is processed at Core 1 while main routine and DMA IRQ handler is processed at Core 0.

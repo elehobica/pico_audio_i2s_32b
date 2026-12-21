@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+### Added
+* Allow I2S to claim unused DMA channels instead of fixed channel numbers
+### Changed
+* Claim the DMA channels in audio_i2s_setup() and release them in audio_i2s_end(), instead of on every enable and disable
 ### Fixed
 * Do not clear the whole instruction memory of the PIO in audio_i2s_end(), which broke other programs on the same PIO; stop the state machine and drive the I2S pins low there instead
 * Do not drive the pins of other state machines on the same PIO low in audio_i2s_setup()

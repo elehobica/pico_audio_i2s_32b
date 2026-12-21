@@ -169,6 +169,9 @@ void audio_i2s_end() {
     pio_sm_drain_tx_fifo(audio_pio, sm);
     pio_remove_program(audio_pio, &audio_i2s_program, loaded_offset);
     pio_sm_unclaim(audio_pio, sm);
+    // DMA channels are claimed in audio_i2s_setup() and already stopped by audio_i2s_set_enabled(false)
+    dma_channel_unclaim(shared_state.dma_channel0);
+    dma_channel_unclaim(shared_state.dma_channel1);
 }
 
 const audio_format_t *audio_i2s_setup(const audio_format_t *i2s_input_audio_format, const audio_format_t *i2s_output_audio_format,
@@ -196,11 +199,15 @@ const audio_format_t *audio_i2s_setup(const audio_format_t *i2s_input_audio_form
     silence_buffer.format = &pio_i2s_consumer_buffer_format;
 
     __mem_fence_release();
-    uint8_t dma_channel0 = config->dma_channel0;
-    uint8_t dma_channel1 = config->dma_channel1;
+    // claim fixed channels first so that an unused channel claimed below does not take one of them
+    if (config->dma_channel0 != AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED) dma_channel_claim(config->dma_channel0);
+    if (config->dma_channel1 != AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED) dma_channel_claim(config->dma_channel1);
+    uint8_t dma_channel0 = (config->dma_channel0 != AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED) ? config->dma_channel0 : (uint8_t) dma_claim_unused_channel(true);
+    uint8_t dma_channel1 = (config->dma_channel1 != AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED) ? config->dma_channel1 : (uint8_t) dma_claim_unused_channel(true);
 
     shared_state.dma_channel0 = dma_channel0;
     shared_state.dma_channel1 = dma_channel1;
+    printf("I2S DMA channels: %d, %d\n", (int) dma_channel0, (int) dma_channel1);
 
     enum dma_channel_transfer_size i2s_dma_configure_size;
     if (_i2s_output_audio_format->channel_count == AUDIO_CHANNEL_MONO) {
@@ -672,8 +679,6 @@ void audio_i2s_set_enabled(bool enabled) {
     uint dma_channel1 = shared_state.dma_channel1;
 
     if (enabled) {
-        dma_channel_claim(dma_channel0);
-        dma_channel_claim(dma_channel1);
         audio_start_dma_transfer(dma_channel0, &dma_config0, &shared_state.playing_buffer0);
         audio_start_dma_transfer(dma_channel1, &dma_config1, &shared_state.playing_buffer1);
         if (!irq_has_shared_handler(DMA_IRQ_x)) {
@@ -717,12 +722,10 @@ void audio_i2s_set_enabled(bool enabled) {
         dma_channel_wait_for_finish_blocking(dma_channel0);
         dma_irqn_acknowledge_channel(PICO_AUDIO_I2S_DMA_IRQ, dma_channel0);
         dma_channel_cleanup(dma_channel0);
-        dma_channel_unclaim(dma_channel0);
         dma_channel_abort(dma_channel1);
         dma_channel_wait_for_finish_blocking(dma_channel1);
         dma_irqn_acknowledge_channel(PICO_AUDIO_I2S_DMA_IRQ, dma_channel1);
         dma_channel_cleanup(dma_channel1);
-        dma_channel_unclaim(dma_channel1);
         if (!irq_has_shared_handler(DMA_IRQ_x)) {
             irq_remove_handler(DMA_IRQ_x, audio_i2s_dma_irq_handler);
         }

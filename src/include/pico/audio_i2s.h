@@ -101,9 +101,20 @@ extern "C" {
 #define PICO_AUDIO_I2S_CLOCK_PIN_BASE 16
 #endif
 
+/** \brief Value for dma_channel0 / dma_channel1 of audio_i2s_config_t to claim an unused DMA channel
+ * \ingroup pico_audio_i2s
+ *
+ * The channel is claimed with dma_claim_unused_channel() in audio_i2s_setup() (panics if none is free)
+ * and released in audio_i2s_end().
+ */
+#define AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED 0xffu
+
 // todo this needs to come from a build config
 /** \brief Base configuration structure used when setting up
  * \ingroup pico_audio_i2s
+ *
+ * dma_channel0 / dma_channel1 take either a fixed DMA channel number or AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED.
+ * Both are claimed in audio_i2s_setup() and released in audio_i2s_end().
  */
 typedef struct audio_i2s_config {
     uint8_t data_pin;
@@ -126,6 +137,8 @@ const audio_format_t *audio_i2s_setup(const audio_format_t *i2s_input_audio_form
 /** \brief End up system to output I2S audio
  * \ingroup pico_audio_i2s
  *
+ * Call audio_i2s_set_enabled(false) before this function: it releases the DMA channels and the PIO state machine
+ * claimed in audio_i2s_setup(), but does not stop the DMA transfers.
  */
 void audio_i2s_end();
 /*

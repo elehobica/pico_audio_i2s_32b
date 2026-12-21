@@ -41,8 +41,8 @@ static audio_buffer_format_t producer_format = {
 static audio_i2s_config_t i2s_config = {
     .data_pin = PICO_AUDIO_I2S_DATA_PIN,
     .clock_pin_base = PICO_AUDIO_I2S_CLOCK_PIN_BASE,
-    .dma_channel0 = 0,
-    .dma_channel1 = 1,
+    .dma_channel0 = AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED,  // or a fixed DMA channel number such as 0
+    .dma_channel1 = AUDIO_I2S_DMA_CHANNEL_CLAIM_UNUSED,  // or a fixed DMA channel number such as 1
     .pio_sm = 0
 };
 
