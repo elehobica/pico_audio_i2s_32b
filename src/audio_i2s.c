@@ -40,6 +40,7 @@ CU_REGISTER_DEBUG_PINS(audio_timing)
 #define DMA_IRQ_x __CONCAT(DMA_IRQ_, PICO_AUDIO_I2S_DMA_IRQ)
 
 static uint loaded_offset = 0;
+static uint32_t i2s_pin_mask = 0;
 static const audio_format_t *_i2s_input_audio_format;
 static const audio_format_t *_i2s_output_audio_format;
 struct {
@@ -161,10 +162,12 @@ void audio_i2s_end() {
     shared_state.playing_buffer0 = NULL;
     shared_state.playing_buffer1 = NULL;
     uint8_t sm = shared_state.pio_sm;
+    // stop the state machine and drive only the I2S pins low (other state machines may share this PIO)
+    pio_sm_set_enabled(audio_pio, sm, false);
+    pio_sm_set_pins_with_mask(audio_pio, sm, 0, i2s_pin_mask);
     pio_sm_clear_fifos(audio_pio, sm);
     pio_sm_drain_tx_fifo(audio_pio, sm);
     pio_remove_program(audio_pio, &audio_i2s_program, loaded_offset);
-    pio_clear_instruction_memory(audio_pio);
     pio_sm_unclaim(audio_pio, sm);
 }
 
@@ -176,6 +179,7 @@ const audio_format_t *audio_i2s_setup(const audio_format_t *i2s_input_audio_form
     gpio_set_function(config->data_pin, func);
     gpio_set_function(config->clock_pin_base, func);
     gpio_set_function(config->clock_pin_base + 1, func);
+    i2s_pin_mask = (1u << config->data_pin) | (3u << config->clock_pin_base);
 
     uint8_t sm = shared_state.pio_sm = config->pio_sm;
     pio_sm_claim(audio_pio, sm);
